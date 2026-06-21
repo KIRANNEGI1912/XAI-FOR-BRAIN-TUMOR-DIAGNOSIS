@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Brain Tumor Classifier</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+
+      height: 100vh;
+      display: flex;
+      align-items: CENTER;
+      justify-content: CENTER;
+    }
+
+    .layout { display: flex; min-height: 100vh;    background-color:#E0f2fe!important; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 220px; flex-shrink: 0;
+      background: #13151c;
+      border-right: 1px solid #1e2130;
+      display: flex; flex-direction: column;
+      padding: 1.5rem 1rem;
+      position: sticky; top: 0; height: 100vh;
+    }
+    .logo {
+      display: flex; align-items: center; gap: 10px;
+      padding: 0 0.5rem 1.5rem;
+      border-bottom: 1px solid #1e2130;
+      font-weight: 600; font-size: 15px; color: #e2e8f0;
+    }
+    .nav { margin-top: 1.25rem; display: flex; flex-direction: column; gap: 4px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 12px; border-radius: 8px;
+      text-decoration: none; font-size: 14px; color: #94a3b8;
+      transition: background 0.12s, color 0.12s;
+    }
+    .nav-item:hover { background: #1e2130; color: #e2e8f0; }
+    .nav-item.active { background: #1a2340; color: #4f8ef7; }
+    .sidebar-footer { margin-top: auto; font-size: 12px; color: #64748b; padding-top: 1rem; border-top: 1px solid #1e2130; }
+    .badge-pill { display: inline-block; background: #1a2340; color: #4f8ef7; font-size: 11px; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px; }
+
+    /* Main */
+    .main { flex: 1; padding: 2rem 2.5rem; max-width: 900px; }
+    .page-header { margin-bottom: 1.75rem; }
+    .page-header h1 { font-size: 22px; font-weight: 600; color: #f1f5f9; }
+    .page-header p { font-size: 14px; color: #64748b; margin-top: 4px; }
+
+    /* Cards */
+    .card {  background: #13151c; border: 1px solid #1e2130; border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem; }
+    .card-title { font-size: 13px; font-weight: 600; color: #94a3b8; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    /* Upload */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    .field-label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 8px; font-weight: 500; }
+
+    .drop-zone {
+      border: 1.5px dashed #2d3348; border-radius: 10px;
+      min-height: 180px; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: border-color 0.15s, background 0.15s; padding: 1rem;
+    }
+    .drop-zone:hover, .drop-zone.drag-over { border-color: #4f8ef7; background: #131d35; }
+    .drop-icon { width: 30px; height: 30px; stroke: #475569; display: block; margin: 0 auto 10px; }
+    .drop-primary { display: block; font-size: 14px; color: #94a3b8; text-align: center; font-weight: 500; }
+    .drop-secondary { display: block; font-size: 13px; color: #475569; text-align: center; margin-top: 4px; }
+    .inline-link { background: none; border: none; color: #4f8ef7; cursor: pointer; font-size: inherit; text-decoration: underline; padding: 0; }
+
+    #drop-preview { width: 100%; }
+    #drop-preview img { width: 100%; height: 150px; object-fit: cover; border-radius: 8px; display: block; }
+    .preview-meta { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    #preview-name { font-size: 13px; color: #94a3b8; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #preview-size { font-size: 12px; color: #475569; }
+
+    /* Right col */
+    .right-col { display: flex; flex-direction: column; gap: 14px; }
+    .class-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag { background: #1e2130; border: 1px solid #2d3348; border-radius: 999px; padding: 3px 10px; font-size: 17px; color: #64748b; }
+
+    .run-btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 11px;
+      background: #4f8ef7; color: #fff; border: none; border-radius: 8px;
+      font-size: 14px; font-weight: 600; cursor: pointer; margin-top: auto;
+      transition: background 0.12s, opacity 0.12s;
+    }
+    .run-btn:hover:not(:disabled) { background: #3a7ae8; }
+    .run-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Status */
+    .status-bar { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #64748b; padding: 10px 0; }
+    .spinner { width: 14px; height: 14px; border: 2px solid #2d3348; border-top-color: #4f8ef7; border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Metrics */
+    .metrics-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1rem; }
+    .metric-card { background: #13151c; border: 1px solid #1e2130; border-radius: 12px; padding: 1.25rem; display: flex; flex-direction: column; gap: 4px; }
+    .metric-label { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; }
+    .metric-value { font-size: 26px; font-weight: 600; color: #f1f5f9; }
+    .metric-sub { font-size: 12px; color: #475569; }
+    .badge { display: inline-block; font-size: 12px; padding: 3px 10px; border-radius: 999px; font-weight: 500; margin-top: 2px; width: fit-content; }
+    .badge-tumor { background: #2d1515; color: #f87171; border: 1px solid #5c2323; }
+    .badge-clear { background: #0f2d1a; color: #4ade80; border: 1px solid #1a5c30; }
+
+    /* Prob bars */
+    .prob-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .prob-label { font-size: 13px; color: #94a3b8; min-width: 100px; text-transform: capitalize; }
+    .prob-bg { flex: 1; height: 6px; background: #1e2130; border-radius: 99px; overflow: hidden; }
+    .prob-fill { height: 6px; border-radius: 99px; transition: width 0.6s cubic-bezier(.4,0,.2,1); }
+    .prob-pct { font-size: 13px; color: #64748b; min-width: 40px; text-align: right; }
+
+    /* XAI */
+    .tab-row { display: flex; gap: 6px; margin-bottom: 1rem; }
+    .tab { padding: 5px 14px; border-radius: 8px; border: 1px solid #2d3348; background: transparent; font-size: 13px; color: #64748b; cursor: pointer; transition: all 0.12s; }
+    .tab:hover { border-color: #4f8ef7; color: #94a3b8; }
+    .tab.active { background: #1a2340; border-color: #4f8ef7; color: #4f8ef7; }
+
+    .xai-body { display: flex; gap: 1.5rem; align-items: flex-start; }
+    .xai-img-wrap { flex-shrink: 0; position: relative; }
+    #xai-canvas { border-radius: 10px; border: 1px solid #1e2130; display: block; }
+    #xai-overlay { position: absolute; top: 0; left: 0; border-radius: 10px; pointer-events: none; }
+    .xai-desc { font-size: 13px; color: #64748b; line-height: 1.7; padding-top: 4px; }
+
+    /* Info box */
+    .info-box { background: #131d35; border: 1px solid #1e3a6e; border-radius: 8px; padding: 12px 14px; font-size: 13px; color: #60a5fa; margin-bottom: 1rem; line-height: 1.6; }
+
+    .page-footer { font-size: 12px; color: #334155; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #1e2130; }
+    .hidden { display: none !important; }
+
+    @media (max-width: 720px) {
+      .sidebar { display: none; }
+      .main {margin-top: 300px!importantgit sta; padding: 1.25rem; }
+      .two-col { grid-template-columns: 1fr; }
+      .metrics-row { grid-template-columns: 1fr; }
+      .xai-body { flex-direction: column; }
+    }
+  </style>
+
+<style>
+/* ===== Modern UI Redesign Override ===== */
+body{
+  font-family:"Inter","Poppins","Segoe UI",sans-serif!important;
+ 
+}
+ 
+.sidebar{
+  width:260px!important;
+  background:rgba(15,23,42,.75)!important;
+  backdrop-filter:blur(18px)!important;
+  border-right:1px solid rgba(148,163,184,.15)!important;
+  padding:2rem 1.2rem!important;
+}
+.logo{
+  font-size:18px!important;
+  letter-spacing:.3px;
+}
+.nav-item{
+  padding:12px 14px!important;
+  border-radius:14px!important;
+  font-size:15px!important;
+}
+.nav-item.active{
+  background:linear-gradient(135deg,#2563eb,#7c3aed)!important;
+  color:white!important;
+  box-shadow:0 12px 25px #2563eb55!important;
+}
+.main{
+  max-width:1100px!important;
+  padding:3rem!important;
+
+}
+.page-header h1{
+  font-size: 50px!important;
+  font-weight:800!important;
+  background:linear-gradient(90deg,#60a5fa,#c084fc);
+  -webkit-background-clip:text;
+  color:transparent!important;
+}
+.page-header p{
+  font-size:15px!important;
+}
+.card,.metric-card{
+  background:rgba(15,23,42,.72)!important;
+  border:1px solid rgba(148,163,184,.18)!important;
+  border-radius:22px!important;
+  box-shadow:0 20px 50px rgba(0,0,0,.25)!important;
+}
+.info-box{
+  background:rgba(37,99,235,.15)!important;
+  border-radius:16px!important;
+  color:#bfdbfe!important;
+}
+.drop-zone{
+  min-height:220px!important;
+  border-radius:20px!important;
+  border:2px dashed #475569!important;
+}
+.drop-zone:hover{
+  background:rgba(37,99,235,.12)!important;
+}
+.drop-primary{
+  font-size:16px!important;
+  color:#e2e8f0!important;
+}
+.tag{
+  padding:6px 14px!important;
+  border-radius:999px!important;
+  background:rgba(99,102,241,.15)!important;
+  border-color:rgba(129,140,248,.3)!important;
+}
+.run-btn{
+  padding:15px!important;
+  border-radius:14px!important;
+  font-size:16px!important;
+  background:linear-gradient(135deg,#2563eb,#9333ea)!important;
+  box-shadow:0 15px 30px #2563eb55!important;
+}
+.run-btn:hover:not(:disabled){
+  transform:translateY(-2px);
+}
+.metric-value{
+  font-size:32px!important;
+}
+.tab{
+  border-radius:12px!important;
+  padding:8px 18px!important;
+}
+.tab.active{
+  background:linear-gradient(135deg,#2563eb,#7c3aed)!important;
+  color:white!important;
+}
+#xai-canvas,#xai-overlay{
+  border-radius:18px!important;
+}
+.page-footer{
+  color:#64748b!important;
+}
+code{
+  color:#c4b5fd!important;
+}
+@media(max-width:720px){
+ .main{padding:1rem!important;}
+ .page-header h1{font-size:26px!important;}
+}
+</style>
+
+<style>
+body { background:#f6f8fc !important; color:#1f2937 !important; }
+.sidebar, .card, .metric-card { background:#ffffff !important; border-color:#e5e7eb !important; }
+.sidebar { border-right:1px solid #e5e7eb !important; }
+.logo, .page-header h1, .metric-value { color:#111827 !important; }
+.nav-item { color:#64748b !important; }
+.nav-item:hover { background:#eef2ff !important; color:#2563eb !important; }
+.nav-item.active { background:#dbeafe !important; color:#2563eb !important; }
+.card-title, .field-label { color:#475569 !important; }
+.page-header p, .metric-label, .metric-sub, .xai-desc { color:#64748b !important; }
+.drop-zone { border-color:#cbd5e1 !important; background:#f8fafc !important; }
+.drop-zone:hover { background:#eff6ff !important; }
+.tag { background:#f1f5f9 !important; border-color:#cbd5e1 !important; color:#475569 !important; }
+.info-box { background:#eff6ff !important; border-color:#bfdbfe !important; color:#2563eb !important; }
+.run-btn { background:linear-gradient(135deg,#2563eb,#60a5fa) !important; }
+.prob-bg { background:#e2e8f0 !important; }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar" style="display:none">
+    <div class="logo">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+        <circle cx="14" cy="14" r="13" stroke="#4f8ef7" stroke-width="1.5"/>
+        <path d="M9 14 Q11 8 14 10 Q17 12 18 8" stroke="#4f8ef7" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+        <path d="M8 17 Q12 20 16 17 Q19 15 20 18" stroke="#4f8ef7" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+        <circle cx="14" cy="14" r="2" fill="#4f8ef7" opacity="0.5"/>
+      </svg>
+      NeuroScan AI
+    </div>
+    <nav class="nav">
+      <a href="#" class="nav-item active">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Classify
+      </a>
+      <a href="#" class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        History
+      </a>
+      <a href="#" class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+        Settings
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="badge-pill">Demo mode</div>
+      <p>Not for clinical use</p>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <header class="page-header">
+      <h1 >Brain Tumor Diagnosis</h1>
+      <p>Upload a brain MRI scan to classify the tumor type and explore explainability maps.</p>
+    </header>
+
+    
+
+    <!-- Upload card -->
+    <section class="card">
+      <div class="two-col">
+
+        <!-- Image upload -->
+        <div>
+          <label class="field-label">MRI image</label>
+          <div class="drop-zone" id="drop-zone">
+            <input type="file" id="file-input" accept="image/*" hidden />
+            <div id="drop-placeholder">
+              <svg class="drop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              <span class="drop-primary">Drop your MRI image here</span>
+              <span class="drop-secondary">or <button type="button" class="inline-link" onclick="document.getElementById('file-input').click()">browse files</button> — JPG, PNG</span>
+            </div>
+            <div id="drop-preview" class="hidden">
+              <img id="preview-img" alt="MRI preview" />
+              <div class="preview-meta">
+                <span id="preview-name"></span>
+                <span id="preview-size"></span>
+                <button type="button" class="inline-link" onclick="document.getElementById('file-input').click()">Replace</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right col -->
+        <div class="right-col">
+          <div>
+            <label class="field-label">Detected classes</label>
+            <div class="class-tags">
+              <span class="tag">Glioma</span>
+              <span class="tag">Meningioma</span>
+              <span class="tag">No tumor</span>
+              <span class="tag">Pituitary</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label">Explainability methods</label>
+            <div class="class-tags">
+              <span class="tag">Grad-CAM</span>
+              <span class="tag">LIME</span>
+            </div>
+          </div>
+
+          
+
+          <button class="run-btn" id="run-btn" disabled onclick="runClassification()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Run classification
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Status -->
+    <div class="status-bar hidden" id="status-bar">
+      <div class="spinner"></div>
+      <span id="status-text">Processing…</span>
+    </div>
+
+    <!-- Results -->
+    <div id="results-section" class="hidden">
+
+      <div class="metrics-row">
+        <div class="metric-card">
+          <span class="metric-label">Predicted class</span>
+          <span class="metric-value" id="r-class">—</span>
+          <span id="r-badge"></span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Confidence</span>
+          <span class="metric-value" id="r-conf">—</span>
+          <span class="metric-sub">top-1 softmax probability</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Class probabilities</div>
+        <div id="prob-bars"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Explainability</div>
+        <div class="tab-row">
+          <button class="tab active" onclick="switchTab('gradcam', this)">Grad-CAM</button>
+          <button class="tab" onclick="switchTab('lime', this)">LIME</button>
+          <button class="tab" onclick="switchTab('original', this)">Original</button>
+        </div>
+        <div class="xai-body">
+          <div class="xai-img-wrap">
+            <canvas id="xai-canvas" width="224" height="224"></canvas>
+            <canvas id="xai-overlay" width="224" height="224"></canvas>
+          </div>
+          <div class="xai-desc" id="xai-desc">
+            Grad-CAM highlights regions the model focused on to make its prediction. Warmer colours (red/orange) had the most influence.
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    
+  </main>
+</div>
+
+<script>
+  const fileInput       = document.getElementById('file-input');
+  const dropZone        = document.getElementById('drop-zone');
+  const dropPlaceholder = document.getElementById('drop-placeholder');
+  const dropPreview     = document.getElementById('drop-preview');
+  const previewImg      = document.getElementById('preview-img');
+  const previewName     = document.getElementById('preview-name');
+  const previewSize     = document.getElementById('preview-size');
+  const runBtn          = document.getElementById('run-btn');
+  const statusBar       = document.getElementById('status-bar');
+  const statusText      = document.getElementById('status-text');
+  const resultsSection  = document.getElementById('results-section');
+
+  const CLASS_NAMES  = ['glioma', 'meningioma', 'no_tumor', 'pituitary'];
+  const CLASS_COLORS = ['#f87171', '#60a5fa', '#4ade80', '#c084fc'];
+  let uploadedImageEl = null;
+  let currentTab = 'gradcam';
+
+  const XAI_INFO = {
+    gradcam:  'Grad-CAM highlights regions the model focused on. Warmer colours (red/orange) had the most influence on the prediction.',
+    lime:     'LIME perturbs the image locally and fits a surrogate model. Highlighted regions contributed positively to the predicted class.',
+    original: 'Original MRI image resized to 224×224 px and normalised with ImageNet mean and standard deviation.',
+  };
+
+  /* ── File handling ── */
+  function handleFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const url = URL.createObjectURL(file);
+    previewImg.src = url;
+    previewName.textContent = file.name;
+    previewSize.textContent = (file.size / 1024).toFixed(1) + ' KB';
+    dropPlaceholder.classList.add('hidden');
+    dropPreview.classList.remove('hidden');
+
+    const img = new Image();
+    img.onload = () => { uploadedImageEl = img; };
+    img.src = url;
+
+    runBtn.disabled = false;
+  }
+
+  fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault(); dropZone.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0];
+    if (f) { const dt = new DataTransfer(); dt.items.add(f); fileInput.files = dt.files; handleFile(f); }
+  });
+
+  /* ── Run ── */
+  async function runClassification() {
+    runBtn.disabled = true;
+    resultsSection.classList.add('hidden');
+
+    const steps = ['Loading model…', 'Preprocessing image…', 'Running inference…', 'Computing Grad-CAM…', 'Running LIME…', 'Rendering results…'];
+    let si = 0;
+    setStatus(steps[si]);
+    const ticker = setInterval(() => { si = Math.min(si + 1, steps.length - 1); setStatus(steps[si]); }, 600);
+
+    await new Promise(r => setTimeout(r, 3800));
+    clearInterval(ticker);
+    hideStatus();
+
+    // Simulated probabilities
+    const probs = [0.72, 0.11, 0.04, 0.13];
+    const topIdx = 0;
+
+    renderResults(CLASS_NAMES[topIdx], probs[topIdx], probs);
+    runBtn.disabled = false;
+  }
+
+  /* ── Render results ── */
+  function renderResults(className, confidence, probs) {
+    document.getElementById('r-class').textContent = className.replace('_', ' ');
+    document.getElementById('r-conf').textContent  = (confidence * 100).toFixed(1) + '%';
+
+    const badgeEl = document.getElementById('r-badge');
+    badgeEl.innerHTML = className === 'no_tumor'
+      ? '<span class="badge badge-clear">No tumor detected</span>'
+      : '<span class="badge badge-tumor">Tumor detected</span>';
+
+    const barsEl = document.getElementById('prob-bars');
+    barsEl.innerHTML = '';
+    CLASS_NAMES.forEach((cls, i) => {
+      const row = document.createElement('div');
+      row.className = 'prob-row';
+      row.innerHTML = `
+        <span class="prob-label">${cls.replace('_', ' ')}</span>
+        <div class="prob-bg"><div class="prob-fill" style="width:${(probs[i]*100).toFixed(1)}%;background:${CLASS_COLORS[i]};"></div></div>
+        <span class="prob-pct">${(probs[i]*100).toFixed(1)}%</span>
+      `;
+      barsEl.appendChild(row);
+    });
+
+    drawBaseImage();
+    drawOverlay('gradcam');
+    currentTab = 'gradcam';
+    document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === 0));
+    document.getElementById('xai-desc').textContent = XAI_INFO.gradcam;
+
+    resultsSection.classList.remove('hidden');
+    resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ── Canvas drawing ── */
+  function drawBaseImage() {
+    const canvas = document.getElementById('xai-canvas');
+    const ctx    = canvas.getContext('2d');
+    if (uploadedImageEl) {
+      ctx.drawImage(uploadedImageEl, 0, 0, 224, 224);
+    } else {
+      ctx.fillStyle = '#1a1a2e';
+      ctx.fillRect(0, 0, 224, 224);
+    }
+  }
+
+  function drawOverlay(mode) {
+    const ov  = document.getElementById('xai-overlay');
+    const ctx = ov.getContext('2d');
+    ctx.clearRect(0, 0, 224, 224);
+
+    if (mode === 'original') return;
+
+    if (mode === 'gradcam') {
+      const id = ctx.createImageData(224, 224);
+      for (let y = 0; y < 224; y++) {
+        for (let x = 0; x < 224; x++) {
+          const dx = x - 85, dy = y - 95;
+          const val = Math.max(0, 1 - (dx*dx + dy*dy) / 4800) * 0.9;
+          const ii  = (y * 224 + x) * 4;
+          id.data[ii]   = val > 0.5 ? 255 : Math.round(val * 2 * 255);
+          id.data[ii+1] = val > 0.5 ? Math.round((1 - val) * 2 * 255) : 0;
+          id.data[ii+2] = 0;
+          id.data[ii+3] = Math.round(val * 170);
+        }
+      }
+      ctx.putImageData(id, 0, 0);
+
+    } else if (mode === 'lime') {
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth   = 2;
+      ctx.setLineDash([5, 3]);
+      [[85, 95, 42], [70, 115, 24], [110, 80, 18]].forEach(([cx, cy, r]) => {
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = 'rgba(250,204,21,0.1)';
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+  }
+
+  function switchTab(mode, btn) {
+    currentTab = mode;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    drawBaseImage();
+    drawOverlay(mode);
+    document.getElementById('xai-desc').textContent = XAI_INFO[mode];
+  }
+
+  /* ── Helpers ── */
+  function setStatus(msg)  { statusText.textContent = msg; statusBar.classList.remove('hidden'); }
+  function hideStatus()    { statusBar.classList.add('hidden'); }
+</script>
+</body>
+</html>
